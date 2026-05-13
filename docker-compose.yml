@@ -1,0 +1,65 @@
+version: "3.9"
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: poem-backend
+    env_file: ./backend/.env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+      - milvus
+    networks: [poem-net]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsSL", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: poem-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks: [poem-net]
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: poem-redis
+    volumes:
+      - redis-data:/data
+    networks: [poem-net]
+    restart: unless-stopped
+
+  milvus:
+    image: milvusdb/milvus:v2.4.10
+    container_name: poem-milvus
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      COMMON_STORAGETYPE: local
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    volumes:
+      - milvus-data:/var/lib/milvus
+    networks: [poem-net]
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+  milvus-data:
+
+networks:
+  poem-net:
+    driver: bridge
